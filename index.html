@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Мой первый dApp</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+</head>
+<body>
+    <h1>Сообщество</h1>
+    <p>Статус: <b id="status">Не подключен</b></p>
+    <p>Всего профилей: <b id="totalProfiles">...</b></p>
+    <button id="connectButton">Подключить MetaMask</button>
+    <button id="updateButton">Обновить данные</button>
+    <hr>
+    <h3>Присоединиться к сообществу</h3>
+    <input type="text" id="nameInput" placeholder="Ваше имя" />
+    <input type="number" id="numberInput" placeholder="Любимое число" />
+    <button id="joinButton">Присоединиться</button>
+
+    <script>
+        const contractAddress = "0x838b989A58042D48De0048b91c91fee0E9c3beEa"; 
+        const contractABI = [{"inputs":[],"name":"getTotalProfiles","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"string","name":"_name","type":"string"},{"internalType":"uint256","name":"_favoriteNumber","type":"uint256"}],"name":"joinCommunity","outputs":[],"stateMutability":"nonpayable","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"userHasProfile","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},{"inputs":[{"internalType":"address","name":"","type":"address"}],"name":"userProfileIndex","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"}];
+
+        let provider;
+        let communityContract;
+
+        const connectButton = document.getElementById('connectButton');
+        const updateButton = document.getElementById('updateButton');
+        const statusEl = document.getElementById('status');
+        const totalProfilesEl = document.getElementById('totalProfiles');
+        const joinButton = document.getElementById('joinButton');
+        const nameInput = document.getElementById('nameInput');
+        const numberInput = document.getElementById('numberInput');
+
+        async function connectWallet() {
+            if (typeof window.ethereum === 'undefined') { return alert("Пожалуйста, установите MetaMask!"); }
+            try {
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                communityContract = new ethers.Contract(contractAddress, contractABI, provider);
+                statusEl.innerText = "Подключен";
+                fetchTotalProfiles();
+            } catch (error) {
+                console.error(error);
+                statusEl.innerText = "Ошибка подключения";
+            }
+        }
+
+        async function fetchTotalProfiles() {
+            if (!communityContract) { return; }
+            try {
+                totalProfilesEl.innerText = "...загрузка";
+                const total = await communityContract.getTotalProfiles();
+                totalProfilesEl.innerText = total.toString();
+            } catch (error) {
+                console.error(error);
+                totalProfilesEl.innerText = "Ошибка!";
+            }
+        }
+
+        async function joinCommunity() {
+            if (!communityContract) { return alert("Сначала подключите кошелек!"); }
+            const name = nameInput.value;
+            const number = numberInput.value;
+            if (!name || !number) { return alert("Пожалуйста, заполните все поля!"); }
+
+            try {
+                const signer = provider.getSigner();
+                const contractWithSigner = communityContract.connect(signer);
+                const tx = await contractWithSigner.joinCommunity(name, number);
+                alert("Транзакция отправлена! Ожидаем подтверждения...");
+                await tx.wait();
+                alert("Вы успешно присоединились!");
+                fetchTotalProfiles();
+            } catch (error) {
+                // * ВОТ ГЛАВНОЕ ИЗМЕНЕНИЕ *
+// Мы выводим полную ошибку от MetaMask
+                alert(`ОШИБКА: ${error.reason || error.message}`);
+                console.error(error);
+            }
+        }
+
+        connectButton.onclick = connectWallet;
+        updateButton.onclick = fetchTotalProfiles;
+        joinButton.onclick = joinCommunity;
+    </script>
+</body>
+</html>
